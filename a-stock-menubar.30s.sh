@@ -46,7 +46,7 @@ mkdir -p "$(dirname "$LIST")"
 # 600048 -> sh600048；已带 sh/sz/bj 前缀的原样返回；无效返回空
 normalize() {
   local c
-  c=$(printf '%s' "$1" | tr 'A-Z' 'a-z' | tr -d '[:space:]')
+  c=$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | tr -d '[:space:]')
   if [[ $c =~ ^(sh|sz|bj)[0-9]{6}$ ]]; then
     echo "$c"
   elif [[ $c =~ ^[0-9]{6}$ ]]; then
@@ -186,6 +186,8 @@ if [ -z "$DATA" ]; then
 fi
 
 # 菜单栏名称按设置截取（2 个字 / 3 个字 / 全部）。macOS 自带 awk 按字节截取会截断汉字，所以在 bash 里按 UTF-8 字符截取
+# LC_ALL 只在子 shell 里改，是有意为之，避免影响后面按字节处理的 awk
+# shellcheck disable=SC2030
 SHORT=$(
   export LC_ALL=en_US.UTF-8
   while IFS='~' read -r _ nm _; do
@@ -195,6 +197,7 @@ SHORT=$(
 )
 
 # 下拉列表的完整名称用全角空格补齐到 4 个字，让后面的代码和数字列对齐
+# shellcheck disable=SC2031
 PADDED=$(
   export LC_ALL=en_US.UTF-8
   while IFS='~' read -r _ nm _; do
