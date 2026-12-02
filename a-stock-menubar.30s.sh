@@ -6,6 +6,7 @@
 # <xbar.desc>菜单栏显示 A 股自选股价格和涨跌幅，支持在菜单里增删自选股、切换刷新间隔、隐藏为图标。数据来自腾讯行情接口。</xbar.desc>
 # <xbar.dependencies>bash,curl</xbar.dependencies>
 # <xbar.abouturl>https://github.com/Jawf/a-stock-menubar</xbar.abouturl>
+# <xbar.image>https://raw.githubusercontent.com/Jawf/a-stock-menubar/main/screenshot.png</xbar.image>
 # <swiftbar.hideRunInTerminal>true</swiftbar.hideRunInTerminal>
 # <swiftbar.hideLastUpdated>false</swiftbar.hideLastUpdated>
 #
@@ -193,8 +194,21 @@ SHORT=$(
   done <<< "$DATA"
 )
 
-echo "$DATA" | /usr/bin/awk -F'~' -v up="$UP_COLOR" -v down="$DOWN_COLOR" -v self="$SELF" -v short="$SHORT" -v hidden="$HIDDEN" -v icon="$ICON" '
-BEGIN { split(short, sn, "~") }
+# 下拉列表的完整名称用全角空格补齐到 4 个字，让后面的代码和数字列对齐
+PADDED=$(
+  export LC_ALL=en_US.UTF-8
+  while IFS='~' read -r _ nm _; do
+    [ -z "$nm" ] && continue
+    # 按原始长度算出要补几个，循环次数固定；不在拼接后重新取长度，
+    # 因为 SwiftBar 环境下 bash 3.2 对拼接结果的长度计算不可靠，曾导致死循环
+    len=${#nm}; pad=""
+    for ((k = len; k < 4; k++)); do pad="$pad"$'\xe3\x80\x80'; done   # U+3000 全角空格
+    printf '%s%s~' "$nm" "$pad"
+  done <<< "$DATA"
+)
+
+echo "$DATA" | /usr/bin/awk -F'~' -v up="$UP_COLOR" -v down="$DOWN_COLOR" -v self="$SELF" -v short="$SHORT" -v padded="$PADDED" -v hidden="$HIDDEN" -v icon="$ICON" '
+BEGIN { split(short, sn, "~"); split(padded, pn, "~") }
 /~/ {
   full = $1; sub(/^[^v]*v_/, "", full); sub(/=.*/, "", full)   # 如 sh600048
   name = $2; code = $3; price = $4; chg = $32; pct = $33
@@ -202,7 +216,8 @@ BEGIN { split(short, sn, "~") }
   sign = (chg + 0 > 0) ? "+" : ""
   n++
   bar[n] = sprintf("%s %s %s%s%%", sn[n], price, sign, pct)
-  line[n] = sprintf("%s %s  %s  %s%s  %s%s%% | font=Menlo size=13%s", name, code, price, sign, chg, sign, pct, color ? " color=" color : "")
+  # 价格、涨跌额、涨跌幅右对齐成固定宽度，配合等宽字体 Menlo 对齐各列
+  line[n] = sprintf("%s %s %9s %8s %8s | font=Menlo size=13%s", pn[n], code, price, sign chg, sign pct "%", color ? " color=" color : "")
   barcolor[n] = color
   id[n] = full
 }
